@@ -5,10 +5,10 @@
 ## 手动编译
 
 1. 打开 [Actions → 红米 AX6000 固件](https://github.com/lgfyxx1/Xiaomi-Redmi-AX6000-Uboot-110M-Autoupdate/actions/workflows/ax6000.yml)。
-2. 点 **Run workflow** 并选择 `main`。使用默认参数即可试编译。手动构建要推送给路由器的 AutoUpdate 时，勾选 **发布到 AutoUpdate**。
+2. 点 **Run workflow** 并选择 `main`。使用默认参数即可试编译。
 3. 完成后，从 **Artifacts** 下载固件。普通升级使用 `ax6000-firmware-日期` 中的 sysupgrade。需要 factory 或 initramfs 时，查阅完整 `ax6000-bin-日期` 的 `targets/mediatek/mt7986`。刷写前核对设备与现有分区布局。
 
-北京时间每周三 09:00 自动在 `main` 编译并更新 [AutoUpdate Release](https://github.com/lgfyxx1/Xiaomi-Redmi-AX6000-Uboot-110M-Autoupdate/releases/tag/AutoUpdate)。GitHub 的定时任务可能延迟。也可以发送类型为 `build-ax6000` 的 `repository_dispatch` 生成构建产物。
+北京时间每周三 09:00 自动在 `main` 编译并上传 Actions 产物。GitHub 的定时任务可能延迟。也可以发送类型为 `build-ax6000` 的 `repository_dispatch` 生成构建产物。
 
 ## 日常维护
 
@@ -38,6 +38,8 @@
 ## 路由器内更新
 
 默认固件包含 Hyy2001X 的 `luci-app-autoupdate`。在 LuCI 打开自动更新页面，可以手动检查，也可以配置定时更新。固件来自本项目同名 Release，按设备与标签识别。默认标签是 `Full`，自定义标签前请确认路由器的匹配设置。
+
+上机验证前，工作流只上传 Actions 产物。确认可以推送给路由器后，在 **Settings → Secrets and variables → Actions → Variables** 将仓库变量 `AUTOUPDATE_ENABLED` 设为 `true`。届时每周构建会更新 [AutoUpdate Release](https://github.com/lgfyxx1/Xiaomi-Redmi-AX6000-Uboot-110M-Autoupdate/releases/tag/AutoUpdate)，手动构建可以勾选 **发布到 AutoUpdate**。
 
 如果路由器当前运行的是旧仓库固件，它仍会查询旧仓库。要迁移，先确认设备与分区兼容，再在旧固件的 AutoUpdate 设置里改为本仓库地址，或通过 LuCI 手动升级一次。保留配置升级后，如果仍查询旧仓库，检查 AutoUpdate 的自定义仓库设置。
 

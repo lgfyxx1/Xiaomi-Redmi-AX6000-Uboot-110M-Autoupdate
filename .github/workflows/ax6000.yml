@@ -13,7 +13,7 @@ on:
         description: '固件标签，自动更新按标签匹配'
         default: Full
       publish:
-        description: '发布到 AutoUpdate（关闭时只上传构建产物）'
+        description: '发布到 AutoUpdate（还需启用仓库的 AUTOUPDATE_ENABLED）'
         type: boolean
         default: false
       upload_bin:
@@ -105,7 +105,7 @@ jobs:
           compression-level: 0
 
       - name: 发布到 AutoUpdate
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
+        if: github.ref == 'refs/heads/main' && vars.AUTOUPDATE_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.publish)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
