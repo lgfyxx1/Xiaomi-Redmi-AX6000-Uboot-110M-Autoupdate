@@ -13,7 +13,7 @@ src-git-full routing https://github.com/openwrt/routing.git^a9e43101bb726070cbf8
 src-git-full telephony https://github.com/openwrt/telephony.git^920fbc5c0a2e4badf51bceff42e9a1e3eb693462'
 
 add_packages() {
-    package_source package/other/AutoBuild-Packages Hyy2001X/AutoBuild-Packages 276d594e7ed7d3e3bf572ff0334ace300f2645
+    package_source package/other/AutoBuild-Packages Hyy2001X/AutoBuild-Packages 276d594e7ed7d3d3e3bf572ff0334ace300f2645
     package_source feeds/packages/lang/golang sbwml/packages_lang_golang a7942fbbc78a482c32b71bfee659d2327570ea33  # 27.x
 
     package_source package/other/helloworld fw876/helloworld 4f7eaaf740a5cffd683b203d5d61ac80a0a091a8
