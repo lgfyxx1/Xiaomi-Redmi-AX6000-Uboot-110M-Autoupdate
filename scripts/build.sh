@@ -49,6 +49,7 @@ requested() {
 
 package_source() {
     local path=$1 repository=$2 commit=$3
+    [[ $commit =~ ^[a-f0-9]{40}$ ]] || fail "$repository 必须使用完整的 Git 提交号"
     printf '拉取 %s @ %s → %s\n' "$repository" "$commit" "$path"
     git init -q "$path"
     git -C "$path" remote add origin "https://github.com/$repository.git"
@@ -66,7 +67,6 @@ write_firmware_defaults() {
     [[ -n $update_version ]] || fail '无法读取 AutoUpdate 版本'
 
     cat >> "$info/etc/autoupdate/default" <<DATA
-
 Author=$author
 Github=$github
 TARGET_PROFILE=$target
@@ -123,7 +123,8 @@ check_selections() {
 
 prepare() {
     [[ ! -e $work ]] || fail "工作目录已存在，请使用空路径：$work"
-    git clone --filter=blob:none --single-branch --branch "$OPENWRT_BRANCH" \
+    # 稀疏对象克隆会改变 Git 自动选择的缩写长度，沿用基线的 10 位版本后缀。
+    git clone --config core.abbrev=10 --filter=blob:none --single-branch --branch "$OPENWRT_BRANCH" \
         "https://github.com/$OPENWRT_REPO.git" "$work"
     cd -- "$work"
     [[ $(git rev-parse HEAD) == "$OPENWRT_COMMIT" ]] || fail '源码分支与清单提交不一致'
@@ -163,7 +164,7 @@ collect() {
     image="$image_dir/immortalwrt-mediatek-mt7986-${target}-squashfs-sysupgrade.bin"
     manifest="$image_dir/immortalwrt-mediatek-mt7986-${target}.manifest"
     [[ -s $image && -s $manifest ]] || fail '缺少 AX6000 sysupgrade 固件或软件包清单'
-    tar -xOf "$image" "sysupgrade-$target/CONTROL" | grep -Eq '^BOARD=.+$' ||
+    tar -xOf "$image" "sysupgrade-$target/CONTROL" | grep -Fxq "BOARD=$target" ||
         fail 'sysupgrade 镜像缺少设备信息'
 
     mkdir -p bin/Firmware
