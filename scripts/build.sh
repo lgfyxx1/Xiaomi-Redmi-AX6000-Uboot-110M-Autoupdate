@@ -141,6 +141,10 @@ prepare() {
         package/feeds/packages/{xray-core,xray-plugin} \
         feeds/packages/net/{xray-core,xray-plugin} \
         package/feeds/luci/luci-app-passwall feeds/luci/applications/luci-app-passwall
+    # 改用上游正式版 OpenClash 和 SSR Plus+ 的包定义。
+    rm -rf -- package/feeds/luci/{luci-app-openclash,luci-app-ssr-plus} \
+        feeds/luci/applications/{luci-app-openclash,luci-app-ssr-plus}
+    ./scripts/feeds update -i luci
     add_packages
     add_optional_packages
     write_firmware_defaults

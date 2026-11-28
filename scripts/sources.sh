@@ -16,7 +16,7 @@ add_packages() {
     package_source package/other/AutoBuild-Packages Hyy2001X/AutoBuild-Packages 276d594e7ed7d3d3e3bf572ff0334ace300f2645
     package_source feeds/packages/lang/golang sbwml/packages_lang_golang a7942fbbc78a482c32b71bfee659d2327570ea33  # 27.x
 
-    package_source package/other/helloworld fw876/helloworld 4f7eaaf740a5cffd683b203d5d61ac80a0a091a8
+    package_source package/other/helloworld fw876/helloworld c9525e69126d38eb9f117f2448a58678aa4eec7c  # v198.5
     package_source package/other/OpenClash vernesong/OpenClash e553e82e01c697aefbe1555261a503f425e00ccd
     package_source package/other/istore linkease/istore a97ace34f2da358a015b094d326bba2697697f2e
     package_source package/passwall/openwrt-passwall-packages Openwrt-Passwall/openwrt-passwall-packages 1ad22706a9377880628a6fd334c6a20298d1281e
