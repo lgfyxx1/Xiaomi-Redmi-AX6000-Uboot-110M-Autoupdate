@@ -70,7 +70,9 @@ jobs:
             xxd zlib1g-dev
           sudo apt-get clean
           echo "BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)" >> "$GITHUB_ENV"
-          df -h .
+          # 旧版 mkimage 对 FIT 临时文件的完整路径有限制。
+          echo "OPENWRT_DIR=$RUNNER_TEMP/owrt" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP"
 
       - name: 拉取软件源与生成配置
         run: bash scripts/build.sh prepare
@@ -91,7 +93,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ax6000-firmware-${{ env.BUILD_DATE }}
-          path: openwrt/bin/Firmware/*.bin
+          path: ${{ env.OPENWRT_DIR }}/bin/Firmware/*.bin
           if-no-files-found: error
           compression-level: 0
 
@@ -100,7 +102,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ax6000-bin-${{ env.BUILD_DATE }}
-          path: openwrt/bin/
+          path: ${{ env.OPENWRT_DIR }}/bin/
           if-no-files-found: error
           compression-level: 0
 
@@ -114,7 +116,7 @@ jobs:
             gh release create AutoUpdate --target "$GITHUB_SHA" \
               --title '红米 AX6000 固件更新' --notes '适用于 xiaomi_redmi-router-ax6000 的 sysupgrade 固件。' --latest
           fi
-          gh release upload AutoUpdate openwrt/bin/Firmware/*.bin --clobber
+          gh release upload AutoUpdate "$OPENWRT_DIR"/bin/Firmware/*.bin --clobber
           gh api "repos/$GH_REPO/releases/tags/AutoUpdate" > API
           jq -e '.assets | any(.name | endswith(".bin"))' API >/dev/null
           gh release upload AutoUpdate API --clobber
