@@ -144,8 +144,9 @@ prepare() {
     # 改用上游正式版 OpenClash 和 SSR Plus+ 的包定义。
     rm -rf -- package/feeds/luci/{luci-app-openclash,luci-app-ssr-plus} \
         feeds/luci/applications/{luci-app-openclash,luci-app-ssr-plus}
-    ./scripts/feeds update -i luci
     add_packages
+    ./scripts/feeds update -i luci
+    cp -- "$config" .config
     add_optional_packages
     write_firmware_defaults
     install_mihomo
