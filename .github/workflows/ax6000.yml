@@ -1,55 +1,25 @@
-name: 红米 AX6000 固件
+name: 红米 AX6000 配置审计
 
 on:
   workflow_dispatch:
-    inputs:
-      lan_ip:
-        description: '默认 LAN 地址'
-        default: '192.168.3.10'
-      config:
-        description: 'configs 目录中的配置文件名'
-        default: redmi_ax6000
-      flag:
-        description: '固件标签，自动更新按标签匹配'
-        default: Full
-      publish:
-        description: '发布到 AutoUpdate（还需启用仓库的 AUTOUPDATE_ENABLED）'
-        type: boolean
-        default: false
-      upload_bin:
-        description: '同时上传完整 bin（含 factory、initramfs 与软件包）'
-        type: boolean
-        default: true
-      verify_baseline:
-        description: '与 2026-11-28 基线比较配置和软件包版本'
-        type: boolean
-        default: false
-  schedule:
-    - cron: '0 1 * * 3' # 北京时间周三 09:00
-  repository_dispatch:
-    types: [build-ax6000]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: ax6000-firmware
+  group: ax6000-defconfig-audit
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
-    env:
-      LAN_IP: ${{ inputs.lan_ip || '192.168.3.10' }}
-      CONFIG_NAME: ${{ inputs.config || 'redmi_ax6000' }}
-      FIRMWARE_FLAG: ${{ inputs.flag || 'Full' }}
-
+    timeout-minutes: 30
     steps:
       - name: 检出构建项目
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: 安装编译依赖
         env:
@@ -67,56 +37,70 @@ jobs:
             libssl-dev libtool lrzsz mkisofs msmtp ninja-build p7zip p7zip-full patch \
             pkgconf python3 python3-pyelftools python3-setuptools qemu-utils rsync scons \
             squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto \
-            xxd zlib1g-dev
+            strace xxd zlib1g-dev
           sudo apt-get clean
           echo "BUILD_DATE=$(TZ=Asia/Shanghai date +%Y%m%d)" >> "$GITHUB_ENV"
           # 旧版 mkimage 对 FIT 临时文件的完整路径有限制。
           echo "OPENWRT_DIR=$RUNNER_TEMP/owrt" >> "$GITHUB_ENV"
           df -h "$RUNNER_TEMP"
 
-      - name: 拉取软件源与生成配置
+      - name: 拉取固定软件源并生成候选配置
         run: bash scripts/build.sh prepare
 
-      - name: 编译固件
-        run: bash scripts/build.sh compile
-
-      - name: 整理固件
-        id: collect
-        run: bash scripts/build.sh collect
-
-      - name: 核对基线配置和软件包
-        if: inputs.verify_baseline
-        run: bash scripts/build.sh compare-baseline
-
-      - name: 上传 sysupgrade
-        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ax6000-firmware-${{ env.BUILD_DATE }}
-          path: ${{ env.OPENWRT_DIR }}/bin/Firmware/*.bin
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: 上传完整 bin 和构建清单
-        if: ${{ !cancelled() && steps.collect.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.upload_bin) }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ax6000-bin-${{ env.BUILD_DATE }}
-          path: ${{ env.OPENWRT_DIR }}/bin/
-          if-no-files-found: error
-          compression-level: 0
-
-      - name: 发布到 AutoUpdate
-        if: github.ref == 'refs/heads/main' && vars.AUTOUPDATE_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.publish)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: 核对各提交的完整有效配置
         run: |
-          if ! gh release view AutoUpdate >/dev/null; then
-            gh release create AutoUpdate --target "$GITHUB_SHA" \
-              --title '红米 AX6000 固件更新' --notes '适用于 xiaomi_redmi-router-ax6000 的 sysupgrade 固件。' --latest
-          fi
-          gh release upload AutoUpdate "$OPENWRT_DIR"/bin/Firmware/*.bin --clobber
-          gh api "repos/$GH_REPO/releases/tags/AutoUpdate" > API
-          jq -e '.assets | any(.name | endswith(".bin"))' API >/dev/null
-          gh release upload AutoUpdate API --clobber
+          set -euo pipefail
+          output="$RUNNER_TEMP/ax6000-config-audit"
+          mkdir -p "$output"
+          cp "$OPENWRT_DIR/.config" "$output/tuned.config"
+          cp "$OPENWRT_DIR/tmp/.packageinfo" "$output/packageinfo"
+          cp "$OPENWRT_DIR/sources.buildinfo" "$output/sources.buildinfo"
+          for stage in original wireless warp; do
+            case "$stage" in
+              original) ref=310cfc9 ;;
+              wireless) ref=4c5bbcb ;;
+              warp) ref=60bcc8f ;;
+            esac
+            git show "$ref:configs/redmi_ax6000" > "$output/$stage.input"
+          done
+          cd "$OPENWRT_DIR"
+          scripts/diffconfig.sh > "$output/tuned.buildinfo"
+          for stage in original wireless warp; do
+            cp "$output/$stage.input" .config
+            printf '\nCONFIG_KERNEL_BUILD_USER="%s"\nCONFIG_KERNEL_BUILD_DOMAIN="https://github.com/%s"\n' \
+              "${GITHUB_REPOSITORY_OWNER}" "$GITHUB_REPOSITORY" >> .config
+            make defconfig
+            cp .config "$output/$stage.config"
+            scripts/diffconfig.sh > "$output/$stage.buildinfo"
+          done
+          cp "$output/tuned.config" .config
+          strace -e trace=openat -s 512 -f -o "$output/kconfig-files.log" \
+            scripts/config/conf --defconfig=.config Config.in
+          python3 - "$output" <<'PYCODE'
+          import re
+          import sys
+          from pathlib import Path
+          output = Path(sys.argv[1])
+          paths = set()
+          for line in (output / "kconfig-files.log").read_text().splitlines():
+              match = re.search(r'openat\(AT_FDCWD, "([^"]+)", O_RDONLY[^)]*\)\s*=\s*\d+', line)
+              if match:
+                  paths.add(Path(match[1]))
+          symbols = set()
+          for path in paths:
+              if path.is_absolute() or not path.is_file():
+                  continue
+              config_names = re.findall(
+                  r"^\s*(?:config|menuconfig)\s+(\S+)", path.read_text(errors="replace"), flags=re.M
+              )
+              symbols.update(config_names)
+          assert {"MTK_WHNAT_SUPPORT", "WARP_VERSION", "PKG_CHECK_FORMAT_SECURITY"} <= symbols
+          (output / "kconfig-symbols.txt").write_text("\n".join(sorted(symbols)) + "\n")
+          PYCODE
+
+      - name: 上传配置审计结果
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ax6000-config-audit
+          path: ${{ runner.temp }}/ax6000-config-audit/
+          if-no-files-found: error
