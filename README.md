@@ -30,7 +30,7 @@
 
 [兼容补丁](patches/luci-21.02.patch) 将 Tailscale 核心更新为 1.104.7，使用 iptables 配合 21.02 的防火墙。温度监控使用支持 21.02 的 Lua 版，通过内核 thermal/hwmon 接口读取温度。AdGuard Home 默认关闭并使用固件内置的 1.0.0 核心，可在设置时决定怎样接入现有 DNS。Lucky 默认关闭。京东签到默认关闭自动执行和自动更新，启用前应使用自己的账号在路由器上实测签到。
 
-OpenClash 使用上游 0.48.002，内置校验过的 ARM64 Mihomo 1.19.34。PassWall 使用固定的官方仓库快照 26.11.23，Xray 使用 26.11.9，Shadowsocks Rust 使用支持透明转发的官方 ARM64 musl 版 1.25.0，ChinaDNS-NG 使用 2025.08.09。Xray 的 Naive 出站保持关闭，以兼容 GCC 8.4。两套透明代理按各自配置管理 DNS 和防火墙规则，单独启用时分别验证。
+OpenClash 使用上游 0.48.002。LuCI 页面随固件安装，ARM64 Mihomo 1.19.34 编译为独立的 `openclash-mihomo` 软件包，可从完整 bin 构建产物安装，也可在 OpenClash 里下载核心。这为 110M 镜像留出空间。PassWall 使用固定的官方仓库快照 26.11.23，Xray 使用 26.11.9，Shadowsocks Rust 使用支持透明转发的官方 ARM64 musl 版 1.25.0，ChinaDNS-NG 使用 2025.08.09。Xray 的 Naive 出站保持关闭，以兼容 GCC 8.4。两套透明代理按各自配置管理 DNS 和防火墙规则，单独启用时分别验证。
 
 默认关闭自动重启、在线用户、SSR Plus+ 和 UPnP。PowerOff、WrtBwmon 和阿里云盘 WebDAV 按需拉取。Netdata 和 rclone 来自 21.02 LuCI feed。
 
