@@ -63,7 +63,7 @@ jobs:
           for name in """firewall dnsmasq-full iptables ipset iptables-mod-tproxy iptables-mod-extra
                          kmod-ipt-tproxy kmod-tun xray-core geoview chinadns-ng dns2socks
                          shadowsocks-rust-sslocal shadowsocks-rust-ssserver shadowsocksr-libev-ssr-redir
-                         adguardhome smartdns node tailscale tailscaled iperf3 homebox
+                         adguardhome smartdns node tailscale tailscaled ipt2socks iperf3 homebox
                          ookla-speedtest procps-ng-pgrep procps-ng-ps lucky internet-detector
                          kmod-warp kmod-mediatek_hnat""".split():
               assert f"CONFIG_PACKAGE_{name}=y" in cfg.splitlines(), name
@@ -76,6 +76,8 @@ jobs:
               "CONFIG_WED_HW_RRO_SUPPORT=y",
               "CONFIG_PKG_CHECK_FORMAT_SECURITY=y",
               "CONFIG_PKG_FORTIFY_SOURCE_2=y",
+              "CONFIG_NODEJS_ICU_NONE=y",
+              "CONFIG_PACKAGE_dnsmasq_full_ipset=y",
           ]:
               assert line in cfg.splitlines(), line
           providers = {}
