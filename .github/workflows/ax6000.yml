@@ -12,6 +12,10 @@ on:
       flag:
         description: '固件标签，自动更新按标签匹配'
         default: Full
+      publish_release:
+        description: '将 main 分支的 Full 固件发布到 Releases（含三种镜像）'
+        type: boolean
+        default: true
       publish:
         description: '发布到 AutoUpdate（还需启用仓库的 AUTOUPDATE_ENABLED）'
         type: boolean
@@ -105,6 +109,14 @@ jobs:
           path: ${{ env.OPENWRT_DIR }}/bin/
           if-no-files-found: error
           compression-level: 0
+
+      - name: 发布 Full 固件
+        if: >-
+          github.ref == 'refs/heads/main' && env.FIRMWARE_FLAG == 'Full' &&
+          (github.event_name != 'workflow_dispatch' || inputs.publish_release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/build.sh publish-release
 
       - name: 发布到 AutoUpdate
         if: github.ref == 'refs/heads/main' && vars.AUTOUPDATE_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.publish)

@@ -6,6 +6,7 @@ source "$project/scripts/sources.sh"
 
 target=xiaomi_redmi-router-ax6000
 image_dir=bin/targets/mediatek/mt7986
+image_prefix=immortalwrt-mediatek-mt7986-$target
 work="${OPENWRT_DIR:-$project/openwrt}"
 config="$project/configs/${CONFIG_NAME:-redmi_ax6000}"
 repo="${GITHUB_REPOSITORY:-lgfyxx1/Xiaomi-Redmi-AX6000-Uboot-110M-Autoupdate}"
@@ -156,8 +157,8 @@ DATA
 collect() {
     cd -- "$work"
     local image manifest digest name
-    image="$image_dir/immortalwrt-mediatek-mt7986-${target}-squashfs-sysupgrade.bin"
-    manifest="$image_dir/immortalwrt-mediatek-mt7986-${target}.manifest"
+    image="$image_dir/$image_prefix-squashfs-sysupgrade.bin"
+    manifest="$image_dir/$image_prefix.manifest"
     [[ -s $image && -s $manifest ]] || fail '缺少 AX6000 sysupgrade 固件或软件包清单'
     tar -xOf "$image" "sysupgrade-$target/CONTROL" | grep -Fxq "BOARD=$target" ||
         fail 'sysupgrade 镜像缺少设备信息'
@@ -170,13 +171,54 @@ collect() {
     printf '生成固件：%s\n' "$name"
 }
 
+publish_release() (
+    cd -- "$work/$image_dir"
+    local factory="$image_prefix-squashfs-factory.bin"
+    local sysupgrade="$image_prefix-squashfs-sysupgrade.bin"
+    local initramfs="$image_prefix-initramfs-kernel.bin"
+    local image checksum_dir autoupdate_published latest=true
+    local run="${GITHUB_RUN_NUMBER:?}.${GITHUB_RUN_ATTEMPT:?}"
+    local tag="$version-$flag-$run"
+    local downloads="$github/releases/download/$tag"
+
+    for image in "$factory" "$sysupgrade" "$initramfs"; do
+        [[ -s $image ]] || fail "缺少发布所需的镜像：$image"
+    done
+    checksum_dir=$(mktemp -d)
+    trap 'rm -f -- "$checksum_dir/sha256sums"; rmdir -- "$checksum_dir"' EXIT
+    sha256sum -- "$factory" "$sysupgrade" "$initramfs" > "$checksum_dir/sha256sums"
+
+    # 旧版 LuCI AutoUpdate 优先读取 releases/latest。
+    autoupdate_published=$(gh api graphql -f owner="$author" -f name="${repo#*/}" \
+        -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { release(tagName: "AutoUpdate") { isDraft } } }' \
+        --jq '.data.repository.release.isDraft == false')
+    if [[ $autoupdate_published == true ]]; then
+        latest=false
+    fi
+
+    gh release create "$tag" --repo "$repo" --target "${GITHUB_SHA:?}" \
+        --title "红米 AX6000 U-Boot 110M $flag · ${date_code:0:4}-${date_code:4:2}-${date_code:6:2}（构建 ${run}）" \
+        "--latest=$latest" --notes-file - \
+        "$factory#首次安装或恢复（squashfs-factory.bin）" \
+        "$sysupgrade#日常升级（squashfs-sysupgrade.bin）" \
+        "$initramfs#内存启动（initramfs-kernel.bin）" \
+        "$checksum_dir/sha256sums" <<NOTES
+适用于红米 AX6000（RB06）的 **U-Boot 110 MiB UBI** 布局。请在刷写前确认当前分区布局并校验下载文件。
+
+1. [首次安装或恢复 · squashfs-factory.bin]($downloads/$factory) — 在已配置 110 MiB 布局的 U-Boot 恢复网页使用。
+2. [日常升级 · squashfs-sysupgrade.bin]($downloads/$sysupgrade) — 在相同布局的 OpenWrt 中通过 LuCI 的系统升级页面使用。
+3. [临时启动 · initramfs-kernel.bin]($downloads/$initramfs) — 供支持 RAM 启动的引导环境调试或救援。
+
+[SHA-256 校验文件]($downloads/sha256sums) · [Actions 构建记录]($github/actions/runs/${GITHUB_RUN_ID:?}) · [U-Boot 布局说明](https://cmi.hanwckf.top/p/mt798x-uboot-usage/)
+NOTES
+)
+
 compare_baseline() {
     cd -- "$work/$image_dir"
     diff -u "$project/baseline/version.buildinfo" version.buildinfo
     diff -u <(sed -E 's/(\^[0-9a-f]{7})[0-9a-f]*/\1/' "$project/baseline/feeds.buildinfo") \
         <(sed -E 's/(\^[0-9a-f]{7})[0-9a-f]*/\1/' feeds.buildinfo)
-    diff -u <(sort "$project/baseline/packages.manifest") \
-        <(sort "immortalwrt-mediatek-mt7986-${target}.manifest")
+    diff -u <(sort "$project/baseline/packages.manifest") <(sort "$image_prefix.manifest")
     # 新仓库的地址需要写进固件，供 AutoUpdate 查询。
     diff -u <(sed '/^CONFIG_KERNEL_BUILD_DOMAIN=/d' "$project/baseline/config.buildinfo") \
         <(sed '/^CONFIG_KERNEL_BUILD_DOMAIN=/d' config.buildinfo)
@@ -188,6 +230,7 @@ case ${1:-} in
     prepare) prepare ;;
     compile) cd -- "$work"; make -j4 || make -j1 V=s ;;
     collect) collect ;;
+    publish-release) publish_release ;;
     compare-baseline) compare_baseline ;;
-    *) fail "用法：$0 {prepare|compile|collect|compare-baseline}" ;;
+    *) fail "用法：$0 {prepare|compile|collect|publish-release|compare-baseline}" ;;
 esac
