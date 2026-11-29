@@ -19,21 +19,20 @@
 | 编译步骤 | [scripts/build.sh](scripts/build.sh)。依次准备配置、编译、打包。 |
 | 定时、上传选项和临时参数 | [ax6000.yml](.github/workflows/ax6000.yml)。 |
 
-默认清单对照 [旧项目的成功构建](https://github.com/lgfyxx1/AutoBuild-Actions-BETA/actions/runs/46141066087)。关键软件包的来源和基线版本如下：
+## LuCI 与软件源
 
-| 软件 | 默认来源 | 基线版本 |
-| --- | --- | --- |
-| AutoUpdate | Hyy2001X/AutoBuild-Packages | LuCI 9，脚本 V6.10.6 |
-| PassWall | Openwrt-Passwall/openwrt-passwall | 26.11.23 |
-| Xray | Openwrt-Passwall/openwrt-passwall-packages | 26.11.9-1 |
-| AList | ImmortalWrt 21.02 LuCI 和 packages feeds | AList 3.19.0-2 |
-| SSR Plus+ | ImmortalWrt 21.02 LuCI feed | 187 |
-| OpenClash | ImmortalWrt 21.02 LuCI feed | 0.45.141-beta |
-| iStore | linkease/istore | 0.2.1-r1 |
+| 来源 | 插件或核心 |
+| --- | --- |
+| 固定的 ImmortalWrt 21.02 LuCI feed | SmartDNS 管理页面、微信推送、AList、网页终端、文件传输、防火墙、软件包管理 |
+| 固定的 ImmortalWrt 21.02 packages feed | SmartDNS、AdGuard Home 核心、Tailscale 核心的构建配方 |
+| 项目已接入的第三方源 | Hyy2001X 的 AutoUpdate、AdGuard Home 页面，PassWall 与其依赖，OpenClash，iStore |
+| [软件源清单](scripts/sources.sh) 中新增的第三方源 | 网络测速、连通性检测、温度监控、Tailscale 页面、Lucky、高级设置、计划任务、京东签到 |
 
-保持 `CONFIG_XRAY_CORE_NAIVE` 关闭，以兼容当前工具链的 GCC 8.4。旧镜像的 OpenClash 插件未内置 Mihomo，使用原有的 LuCI 核心管理。新的插件版本请单独更新提交并试编译，通过后再发布。仅保留旧版本的仓库或旧 API 可能有功能限制。
+[兼容补丁](patches/luci-21.02.patch) 将 Tailscale 核心更新为 1.104.7，使用 iptables 配合 21.02 的防火墙。温度监控使用支持 21.02 的 Lua 版，通过内核 thermal/hwmon 接口读取温度。AdGuard Home 默认关闭并使用固件内置核心，可在设置时决定怎样接入现有 DNS。Lucky 默认关闭。京东签到默认关闭自动执行和自动更新，启用前应使用自己的账号在路由器上实测签到。
 
-旧配置中的 PowerOff 和 WrtBwmon 虽然写了 `=y`，基线固件实际没有打包这两个应用。本项目默认关闭它们，按需启用时会拉取相应的包。阿里云盘 WebDAV 也有独立可选来源。Netdata 和 rclone 来自 21.02 LuCI feed。
+OpenClash 使用上游 0.48.002，内置校验过的 ARM64 Mihomo 1.19.34。PassWall 使用固定的官方仓库快照 26.11.23，Xray 使用 26.11.9。Xray 的 Naive 出站保持关闭，以兼容 GCC 8.4。两套透明代理按各自配置管理 DNS 和防火墙规则，单独启用时分别验证。
+
+默认关闭自动重启、在线用户、SSR Plus+ 和 UPnP。PowerOff、WrtBwmon 和阿里云盘 WebDAV 按需拉取。Netdata 和 rclone 来自 21.02 LuCI feed。
 
 ## 路由器内更新
 
@@ -45,6 +44,6 @@
 
 ## 和旧构建对照
 
-手动运行时勾选 **与 2026-11-28 基线比较**，会检查源码版本、feeds、有效配置及固件内软件包版本。基线清单来自旧构建的完整 bin 成品。`sources.buildinfo` 记录本次使用的外部源码提交。新版固件写入本仓库地址和当前构建日期，因此完整镜像的 SHA-256 会随构建变化。
+验证历史原配置时，可勾选 **与 2026-11-28 基线比较**。该选项检查源码版本、feeds、有效配置及固件内软件包版本。使用更新后的插件清单编译时保持该选项关闭。基线清单来自旧构建的完整 bin 成品。`sources.buildinfo` 记录本次使用的外部源码提交。新版固件写入本仓库地址和当前构建日期，因此完整镜像的 SHA-256 会随构建变化。
 
 保留原项目 AutoBuild 定制文件及其 [MIT 许可](LICENSE.autobuild)。旧构建工作流注明参考 [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt)。

@@ -48,11 +48,14 @@ requested() {
 }
 
 package_source() {
-    local path=$1 repository=$2 commit=$3
+    local path=$1 repository=$2 commit=$3 subdirectory=${4:-}
     [[ $commit =~ ^[a-f0-9]{40}$ ]] || fail "$repository 必须使用完整的 Git 提交号"
     printf '拉取 %s @ %s → %s\n' "$repository" "$commit" "$path"
     git init -q "$path"
     git -C "$path" remote add origin "https://github.com/$repository.git"
+    if [[ -n $subdirectory ]]; then
+        git -C "$path" sparse-checkout set --no-cone "/$subdirectory/"
+    fi
     git -C "$path" fetch --no-tags --depth 1 origin "$commit"
     git -C "$path" checkout -q --detach FETCH_HEAD
     [[ $(git -C "$path" rev-parse HEAD) == "$commit" ]] || fail "$repository 提交不匹配"
@@ -101,9 +104,9 @@ install_mihomo() (
     local temp core
     temp=$(mktemp -d)
     trap 'rm -rf -- "$temp"' EXIT
-    curl -fLsS --retry 3 --connect-timeout 15 --max-time 120 "$MIHOMO_URL" -o "$temp/mihomo.tar.gz"
-    printf '%s  %s\n' "$MIHOMO_SHA256" "$temp/mihomo.tar.gz" | sha256sum -c -
-    tar -xzf "$temp/mihomo.tar.gz" -C "$temp" clash
+    curl -fLsS --retry 3 --connect-timeout 15 --max-time 120 "$MIHOMO_URL" -o "$temp/mihomo.gz"
+    printf '%s  %s\n' "$MIHOMO_SHA256" "$temp/mihomo.gz" | sha256sum -c -
+    gzip -dc "$temp/mihomo.gz" > "$temp/clash"
     core=package/other/OpenClash/luci-app-openclash/root/etc/openclash/core/clash_meta
     install -D -m 0755 "$temp/clash" "$core"
 )
@@ -137,13 +140,16 @@ prepare() {
     make defconfig
     cp -- "$config" .config
 
-    # 保留旧构建的包命名和来源优先级。
+    # 移除同名的旧配方，保证 OpenClash、PassWall 及其兼容核心来自固定的第三方源。
     rm -rf -- feeds/packages/lang/golang \
-        package/feeds/packages/{xray-core,xray-plugin} \
-        feeds/packages/net/{xray-core,xray-plugin} \
-        package/feeds/luci/luci-app-passwall feeds/luci/applications/luci-app-passwall
+        package/feeds/packages/{xray-core,xray-plugin,chinadns-ng,dns2socks} \
+        feeds/packages/net/{xray-core,xray-plugin,chinadns-ng,dns2socks} \
+        package/feeds/luci/{luci-app-passwall,luci-app-openclash} \
+        feeds/luci/applications/{luci-app-passwall,luci-app-openclash}
     add_packages
     add_optional_packages
+    patch --batch -p1 < "$project/patches/luci-21.02.patch"
+    ./scripts/feeds update -i packages luci
     write_firmware_defaults
     install_mihomo
 

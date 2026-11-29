@@ -1,0 +1,231 @@
+--- a/package/other/AutoBuild-Packages/luci-app-adguardhome/Makefile
++++ b/package/other/AutoBuild-Packages/luci-app-adguardhome/Makefile
+@@ -16,7 +16,7 @@
+ 	SUBMENU:=3. Applications
+ 	TITLE:=LuCI support for AdGuard Home [Modified by Hyy2001]
+ 	PKGARCH:=all
+-	DEPENDS:=+!wget-ssl&&!curl:wget-ssl +xz-utils +xz
++	DEPENDS:=+adguardhome +bash +procps-ng-pgrep +!wget-ssl&&!curl:wget-ssl +xz-utils +xz
+ endef
+
+ define Package/luci-app-adguardhome/description
+--- a/package/other/AutoBuild-Packages/luci-app-adguardhome/root/etc/config/AdGuardHome
++++ b/package/other/AutoBuild-Packages/luci-app-adguardhome/root/etc/config/AdGuardHome
+@@ -1,11 +1,11 @@
+ config AdGuardHome 'AdGuardHome'
+ 	option enabled '0'
+ 	option httpport '3000'
+-	option redirect 'dnsmasq-upstream'
++	option redirect 'none'
+ 	option configpath '/etc/config/AdGuardHome.yaml'
+-	option workdir '/usr/bin/AdGuardHome'
++	option workdir '/etc/adguardhome-data'
+ 	option logfile '/tmp/AdGuardHome.log'
+ 	option verbose '0'
+-	option binpath '/tmp/AdGuardHome/AdGuardHome'
++	option binpath '/usr/bin/AdGuardHome'
+ 	option upxflag ''
+
+--- a/package/other/AutoBuild-Packages/luci-app-adguardhome/root/etc/init.d/AdGuardHome
++++ b/package/other/AutoBuild-Packages/luci-app-adguardhome/root/etc/init.d/AdGuardHome
+@@ -128,7 +128,7 @@
+ _isrunning() {
+ 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome/AdGuardHome"
+ 	[ ! -f "$binpath" ] && return 2
+-	pgrep $binpath 2>&1 >/dev/null && return 0
++	pgrep -x "${binpath##*/}" 2>&1 >/dev/null && return 0
+ 	return 1
+ }
+
+@@ -392,7 +392,7 @@
+ 	# update password
+ 	config_get hashpass $CONFIGURATION hashpass ""
+ 	config_get configpath $CONFIGURATION configpath "/etc/AdGuardHome.yaml"
+-	[ -f $configpath ] && chmod 777 $configpath
++	[ -f $configpath ] && chmod 600 "$configpath"
+ 	if [ -n "$hashpass" ]; then
+ 		config_editor "users.password" "$hashpass" "$configpath"
+ 		uci set $CONFIGURATION.$CONFIGURATION.hashpass=""
+@@ -433,7 +433,7 @@
+ 	config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome/AdGuardHome"
+
+ 	mkdir -p ${binpath%/*}
+-	ADDITIONAL_ARGS="$ADDITIONAL_ARGS -c $configpath"
++	ADDITIONAL_ARGS="$ADDITIONAL_ARGS -c $configpath --no-check-update"
+ 	ADDITIONAL_ARGS="$ADDITIONAL_ARGS -w $workdir"
+ 	config_get httpport $CONFIGURATION httpport 3000
+ 	ADDITIONAL_ARGS="$ADDITIONAL_ARGS -p $httpport"
+@@ -452,8 +452,6 @@
+ 		_do_redirect 0
+ 		/usr/share/AdGuardHome/update_core.sh 2>&1 >/tmp/AdGuardHome_update.log &
+ 		exit 0
+-	else
+-		chmod 777 $binpath
+ 	fi
+
+ 	config_get_bool verbose $CONFIGURATION verbose 0
+@@ -485,7 +483,7 @@
+ 		fi
+ 	fi
+ 	echo "AdGuardHome 服务已启用"
+-	(sleep 10 && [ -z "$(pgrep $binpath)" ] && logger "AdGuardHome" "no process in 10s cancel redirect" && _do_redirect 0 )&
++	(sleep 10 && [ -z "$(pgrep -x "${binpath##*/}")" ] && logger "AdGuardHome" "no process in 10s cancel redirect" && _do_redirect 0 )&
+ }
+
+ reload_service() {
+--- a/package/other/AutoBuild-Packages/luci-app-adguardhome/luasrc/controller/AdGuardHome.lua
++++ b/package/other/AutoBuild-Packages/luci-app-adguardhome/luasrc/controller/AdGuardHome.lua
+@@ -55,7 +55,7 @@
+ function act_status()
+     local e = {}
+     local binpath = uci:get("AdGuardHome", "AdGuardHome", "binpath")
+-    e.running = luci.sys.call("pgrep " .. binpath .. " >/dev/null") == 0
++    e.running = luci.sys.call("pgrep -x " .. luci.util.shellquote(binpath:match("[^/]+$")) .. " >/dev/null") == 0
+     e.redirect = (fs.readfile("/var/run/AdGredir") == "1")
+     http.prepare_content("application/json")
+     http.write_json(e)
+--- a/package/other/AutoBuild-Packages/luci-app-adguardhome/root/usr/share/AdGuardHome/update_core.sh
++++ b/package/other/AutoBuild-Packages/luci-app-adguardhome/root/usr/share/AdGuardHome/update_core.sh
+@@ -6,6 +6,10 @@
+ if [[ -z ${binpath} ]]; then
+ 	uci set AdGuardHome.AdGuardHome.binpath="/tmp/AdGuardHome/AdGuardHome"
+ 	binpath="/tmp/AdGuardHome/AdGuardHome"
++fi
++if [[ "$binpath" == '/usr/bin/AdGuardHome' ]]; then
++	echo "当前使用固件内置核心，请通过固件更新核心。"
++	exit 0
+ fi
+ [[ ! -d ${binpath%/*} ]] && mkdir -p ${binpath%/*}
+ upxflag=$(uci get AdGuardHome.AdGuardHome.upxflag 2>/dev/null)
+--- a/package/other/netspeedtest/luci-app-netspeedtest/Makefile
++++ b/package/other/netspeedtest/luci-app-netspeedtest/Makefile
+@@ -14,7 +14,7 @@
+
+ LUCI_TITLE:=LuCI Support for netspeedtest
+ LUCI_DEPENDS:=+ookla-speedtest +homebox +python3-light +python3-pkg-resources +python3-xml +python3-email \
+-	  +python3-urllib +python3-codecs +python3-openssl +jq $(if $(find_package iperf3-ssl),+iperf3-ssl,+iperf3)
++	  +python3-urllib +python3-codecs +python3-openssl +jq +procps-ng-pgrep +procps-ng-ps $(if $(find_package iperf3-ssl),+iperf3-ssl,+iperf3)
+ LUCI_PKGARCH:=all
+ PKG_MAINTAINER:=sirpdboy  <herboy2008@gmail.com>
+
+--- a/package/other/luci-app-tailscale/root/etc/config/tailscale
++++ b/package/other/luci-app-tailscale/root/etc/config/tailscale
+@@ -5,8 +5,8 @@
+ 	option port '41641'
+ 	# Path to config file
+ 	option config_path '/etc/tailscale'
+-	# Default to using nftables - change below to 'iptables' if still using iptables
+-	option fw_mode 'nftables'
++	# Use the 21.02 firewall backend.
++	option fw_mode 'iptables'
+ 	# Enable stdout log
+ 	option log_stdout '1'
+ 	# Enable stderr log
+@@ -16,7 +16,7 @@
+ 	# Provide a hostname to use for the device instead of the one provided by the OS
+ 	#option hostname ''
+ 	# Accept DNS configuration from the admin console. (default accept)
+-	option accept_dns '1'
++	option accept_dns '0'
+ 	# Offer to be an exit node for outbound internet traffic from the Tailscale network
+ 	#option advertise_exit_node '1'
+ 	# Provide a Tailscale IP or machine name to use as an exit node
+--- a/feeds/packages/net/tailscale/Makefile
++++ b/feeds/packages/net/tailscale/Makefile
+@@ -8,12 +8,12 @@
+ include $(TOPDIR)/rules.mk
+
+ PKG_NAME:=tailscale
+-PKG_VERSION:=1.32.3
++PKG_VERSION:=1.104.7
+ PKG_RELEASE:=1
+
+ PKG_SOURCE:=tailscale-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://codeload.github.com/tailscale/tailscale/tar.gz/v$(PKG_VERSION)?
+-PKG_HASH:=4cf88a1d754240ce71b29d3a65ca480091ad9c614ac99c541cef6fdaf0585dd4
++PKG_HASH:=fa1c922b33d0f6db6b073800d7a62fa84081323d247b21547c63a98ed7ecac14
+
+ PKG_MAINTAINER:=Jan Pavlinec <jan.pavlinec1@gmail.com>
+ PKG_LICENSE:=BSD-3-Clause
+@@ -24,11 +24,10 @@
+ PKG_BUILD_PARALLEL:=1
+ PKG_USE_MIPS16:=0
+
+-GO_PKG:=\
+-	tailscale.com/cmd/tailscale \
+-	tailscale.com/cmd/tailscaled
+-GO_PKG_LDFLAGS:=-X 'tailscale.com/version.Long=$(PKG_VERSION)-$(PKG_RELEASE) (OpenWrt)'
+-GO_PKG_LDFLAGS_X:=tailscale.com/version.Short=$(PKG_VERSION)
++GO_PKG:=tailscale.com/cmd/tailscaled
++GO_PKG_LDFLAGS:=-X 'tailscale.com/version.longStamp=$(PKG_VERSION)-$(PKG_RELEASE) (OpenWrt)'
++GO_PKG_LDFLAGS_X:=tailscale.com/version.shortStamp=$(PKG_VERSION)
++GO_PKG_TAGS:=ts_include_cli,ts_omit_aws,ts_omit_bird,ts_omit_clientupdate,ts_omit_completion,ts_omit_flashappliance,ts_omit_kube,ts_omit_systray,ts_omit_taildrop,ts_omit_tap,ts_omit_tpm
+
+ include $(INCLUDE_DIR)/package.mk
+ include ../../lang/golang/golang-package.mk
+@@ -63,21 +62,12 @@
+
+ define Package/tailscale/install
+ 	$(INSTALL_DIR) $(1)/usr/sbin
+-	$(INSTALL_BIN) $(GO_PKG_BUILD_BIN_DIR)/tailscale $(1)/usr/sbin
++	$(LN) tailscaled $(1)/usr/sbin/tailscale
+ endef
+
+ define Package/tailscaled/install
+ 	$(INSTALL_DIR) $(1)/usr/sbin
+ 	$(INSTALL_BIN) $(GO_PKG_BUILD_BIN_DIR)/tailscaled $(1)/usr/sbin
+-	$(INSTALL_DIR) $(1)/etc/init.d/
+-	$(INSTALL_BIN) ./files//tailscale.init $(1)/etc/init.d/tailscale
+-	$(INSTALL_DIR) $(1)/etc/config/
+-	$(INSTALL_DATA) ./files//tailscale.conf $(1)/etc/config/tailscale
+-endef
+-
+-define Package/tailscaled/conffiles
+-/etc/config/tailscale
+-/etc/tailscale/tailscaled.state
+ endef
+
+ $(eval $(call BuildPackage,tailscale))
+--- a/package/other/lucky/lucky/Makefile
++++ b/package/other/lucky/lucky/Makefile
+@@ -50,7 +50,7 @@
+
+ PKG_SOURCE:=lucky_$(PKG_VERSION)_Linux_$(LUCKY_ARCH).tar.gz
+ PKG_SOURCE_URL:=https://github.com/gdy666/lucky/releases/download/v$(PKG_VERSION)
+-PKG_HASH:=skip
++PKG_HASH:=e79982e1733d51b3237838e251bbc606e65aad1904884fb65a427d57bb6f83e3
+ PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
+
+ include $(INCLUDE_DIR)/package.mk
+@@ -59,7 +59,7 @@
+   SECTION:=net
+   CATEGORY:=Network
+   TITLE:=Lucky network utility
+-  DEPENDS:=@(aarch64||arm||i386||mips||mipsel||riscv64||x86_64) @(!TARGET_gemini)
++  DEPENDS:=@aarch64
+   URL:=https://github.com/gdy666/lucky
+ endef
+
+--- a/package/other/lucky/lucky/files/luckyuci
++++ b/package/other/lucky/lucky/files/luckyuci
+@@ -1,5 +1,5 @@
+ config lucky
+-        option enabled '1'
++        option enabled '0'
+         option logger '1'
+         option watchdog '0'
+         option configdir '/etc/config/lucky.daji'
+--- a/package/other/jd-dailybonus/luci-app-jd-dailybonus/root/etc/config/jd-dailybonus
++++ b/package/other/jd-dailybonus/luci-app-jd-dailybonus/root/etc/config/jd-dailybonus
+@@ -5,9 +5,9 @@
+ 	option serverchan ''
+ 	option remote_url 'https://raw.githubusercontent.com/NobyDa/Script/master/JD-DailyBonus/JD_DailyBonus.js'
+ 	option serverurl 'scu'
+-	option auto_update '1'
++	option auto_update '0'
+ 	option auto_update_time '23'
+-	option auto_run '1'
++	option auto_run '0'
+ 	option auto_run_time '0'
+ 	option auto_run_time_m '1'
+ 	option auto_run_time_h '1'
