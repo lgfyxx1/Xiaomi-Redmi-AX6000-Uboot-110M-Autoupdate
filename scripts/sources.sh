@@ -44,6 +44,7 @@ add_optional_packages() {
     fi
 }
 
-# 预装 OpenClash 默认使用的 ARM64 Mihomo 稳定核心。
-MIHOMO_URL=https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-arm64-v1.19.34.gz
-MIHOMO_SHA256=daaf78a6240a282cdfd75bcbf98fe321f6bd52765cc29e79f344191198f0b50f
+# OpenClash 的独立 ARM64 内核包。版本与 SHA-256 取自上游稳定版。
+export MIHOMO_VERSION=1.19.34
+export MIHOMO_RELEASE_URL=https://github.com/MetaCubeX/mihomo/releases/download
+export MIHOMO_SHA256=daaf78a6240a282cdfd75bcbf98fe321f6bd52765cc29e79f344191198f0b50f

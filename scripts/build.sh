@@ -100,17 +100,6 @@ DATA
     sed -i "s/192\.168\.1\.1/$ip/g" "$network_config"
 }
 
-install_mihomo() (
-    local temp core
-    temp=$(mktemp -d)
-    trap 'rm -rf -- "$temp"' EXIT
-    curl -fLsS --retry 3 --connect-timeout 15 --max-time 120 "$MIHOMO_URL" -o "$temp/mihomo.gz"
-    printf '%s  %s\n' "$MIHOMO_SHA256" "$temp/mihomo.gz" | sha256sum -c -
-    gzip -dc "$temp/mihomo.gz" > "$temp/clash"
-    core=package/other/OpenClash/luci-app-openclash/root/etc/openclash/core/clash_meta
-    install -D -m 0755 "$temp/clash" "$core"
-)
-
 check_selections() {
     local symbol value
     while IFS='=' read -r symbol value; do
@@ -148,10 +137,10 @@ prepare() {
         feeds/luci/applications/{luci-app-passwall,luci-app-openclash}
     add_packages
     add_optional_packages
+    install -D -m 0644 "$project/packages/openclash-mihomo/Makefile" package/other/openclash-mihomo/Makefile
     patch --batch -p1 < "$project/patches/luci-21.02.patch"
     ./scripts/feeds update -i packages luci
     write_firmware_defaults
-    install_mihomo
 
     cat >> .config <<DATA
 
