@@ -142,8 +142,8 @@ prepare() {
 
     # 移除同名的旧配方，保证 OpenClash、PassWall 及其兼容核心来自固定的第三方源。
     rm -rf -- feeds/packages/lang/golang \
-        package/feeds/packages/{xray-core,xray-plugin,chinadns-ng,dns2socks} \
-        feeds/packages/net/{xray-core,xray-plugin,chinadns-ng,dns2socks} \
+        package/feeds/packages/{xray-core,xray-plugin,chinadns-ng,dns2socks,shadowsocks-rust} \
+        feeds/packages/net/{xray-core,xray-plugin,chinadns-ng,dns2socks,shadowsocks-rust} \
         package/feeds/luci/{luci-app-passwall,luci-app-openclash} \
         feeds/luci/applications/{luci-app-passwall,luci-app-openclash}
     add_packages

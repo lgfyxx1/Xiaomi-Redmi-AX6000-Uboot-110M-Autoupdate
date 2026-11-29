@@ -229,3 +229,92 @@
  	option auto_run_time '0'
  	option auto_run_time_m '1'
  	option auto_run_time_h '1'
+--- a/feeds/packages/net/adguardhome/Makefile
++++ b/feeds/packages/net/adguardhome/Makefile
+@@ -6,12 +6,12 @@
+ include $(TOPDIR)/rules.mk
+
+ PKG_NAME:=adguardhome
+-PKG_VERSION:=0.107.36
++PKG_VERSION:=1.0.0
+ PKG_RELEASE:=1
+
+ PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+ PKG_SOURCE_URL:=https://codeload.github.com/AdguardTeam/AdGuardHome/tar.gz/v$(PKG_VERSION)?
+-PKG_HASH:=c606d44200625827ef8bd432bed7ebf15ae952ad2d4ccec8a9fa07b91df1013b
++PKG_HASH:=fb7b67a40bcd81063cf0f7fbc5c27cd5ae71cc6434a4b5342885ebb3e51586d6
+ PKG_BUILD_DIR:=$(BUILD_DIR)/AdGuardHome-$(PKG_VERSION)
+
+ PKG_LICENSE:=GPL-3.0-only
+@@ -25,11 +25,10 @@
+ GO_PKG:=github.com/AdguardTeam/AdGuardHome
+ GO_PKG_BUILD_PKG:=$(GO_PKG)
+
+-AGH_BUILD_TIME:=$(shell date -d @$(SOURCE_DATE_EPOCH) +%FT%TZ%z)
+ GO_PKG_LDFLAGS_X:= \
+ 	$(GO_PKG)/internal/version.channel=release \
+-	$(GO_PKG)/internal/version.version=v$(PKG_VERSION) \
+-	$(GO_PKG)/internal/version.buildtime=$(AGH_BUILD_TIME) \
++	$(GO_PKG)/internal/version.version=$(PKG_VERSION) \
++	$(GO_PKG)/internal/version.committime=$(SOURCE_DATE_EPOCH) \
+ 	$(GO_PKG)/internal/version.goarm=$(GO_ARM) \
+ 	$(GO_PKG)/internal/version.gomips=$(GO_MIPS)
+
+@@ -58,7 +57,7 @@
+ 	URL:=https://github.com/AdguardTeam/AdGuardHome/releases/download/v$(PKG_VERSION)/
+ 	URL_FILE:=AdGuardHome_frontend.tar.gz
+ 	FILE:=$(FRONTEND_FILE)
+-	HASH:=610328889dc08ddbe6a92415b80182424f465134b7071377829b01a725dcc783
++	HASH:=70537426c7438ccce1f0997843676042bd01a7fa09cd5cd1a464bcb9e65152c5
+ endef
+
+ define Build/Prepare
+--- a/package/passwall/openwrt-passwall-packages/shadowsocks-rust/Makefile
++++ b/package/passwall/openwrt-passwall-packages/shadowsocks-rust/Makefile
+@@ -9,21 +9,23 @@
+ PKG_VERSION:=1.25.0
+ PKG_RELEASE:=1
+
+-PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
+-PKG_SOURCE_URL:=https://codeload.github.com/shadowsocks/shadowsocks-rust/tar.gz/v$(PKG_VERSION)?
+-PKG_HASH:=477a525e9b11d4c90ded6629552548d00a32675ec6f6f18ee45c98447e54b5f3
++PKG_SOURCE:=shadowsocks-v$(PKG_VERSION).aarch64-unknown-linux-musl.tar.xz
++PKG_SOURCE_URL:=https://github.com/shadowsocks/shadowsocks-rust/releases/download/v$(PKG_VERSION)/
++PKG_HASH:=2c24915b56a05effdab5898848bacfbcb625bc277b18febafc7a3aa45f87f3b0
+
+ PKG_MAINTAINER:=Tianling Shen <cnsztl@immortalwrt.org>
+ PKG_LICENSE:=MIT
+ PKG_LICENSE_FILES:=LICENSE
+
+-PKG_BUILD_DEPENDS:=rust/host
+-PKG_BUILD_PARALLEL:=1
++include $(INCLUDE_DIR)/package.mk
+
+-RUST_PKG_FEATURES:=local-redir
++# The upstream ARM64 musl release includes the local-redir feature.
++define Build/Prepare
++	$(TAR) -xJf $(DL_DIR)/$(PKG_SOURCE) -C $(PKG_BUILD_DIR)
++endef
+
+-include $(INCLUDE_DIR)/package.mk
+-include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk
++define Build/Compile
++endef
+
+ define Package/shadowsocks-rust/Default
+   define Package/shadowsocks-rust-$(1)
+@@ -32,12 +34,12 @@
+     SUBMENU:=Web Servers/Proxies
+     TITLE:=shadowsocks-rust $(1)
+     URL:=https://github.com/shadowsocks/shadowsocks-rust
+-    DEPENDS:=$$(RUST_ARCH_DEPENDS)
++    DEPENDS:=@aarch64
+   endef
+
+   define Package/shadowsocks-rust-$(1)/install
+ 	$$(INSTALL_DIR) $$(1)/usr/bin
+-	$$(INSTALL_BIN) $$(PKG_INSTALL_DIR)/bin/$(1) $$(1)/usr/bin/
++	$$(INSTALL_BIN) $$(PKG_BUILD_DIR)/$(1) $$(1)/usr/bin/
+   endef
+ endef
+
